@@ -103,7 +103,7 @@ onNative({
 document.addEventListener('visibilitychange', () => (document.hidden ? current?.onPause?.() : current?.onResume?.()));
 
 applyPrefs();
-const start = parse(location.hash);
+const parsed = parse(location.hash), start = parsed[0] === 'onboarding' ? ['home'] : parsed; // onboarding is shown once
 stack = !settings.onboarded ? [['onboarding']] : TABS.includes(start[0]) ? [start] : [['home'], start];
 show(stack.at(-1));
 hideSplash();

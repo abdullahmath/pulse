@@ -6,12 +6,14 @@ import { createMeasurement, MEASURE_S } from '../src/session.mjs';
 import { clear, drawFace, drawLive, traceSvg, trendSvg } from './chart.mjs';
 import { evaluateGates } from './gates.mjs';
 import { periodStats } from './insights-data.mjs';
-import { appInfo, haptic, keepAwake, setReminder, share } from './native.mjs';
+import { appInfo, forgetShared, haptic, keepAwake, setReminder, share } from './native.mjs';
 import { confirmSheet, dayLabel, el, fmtNum, icon, startOfDay, timeLabel, toast } from './ui.mjs';
 
 export const ROUTES = ['onboarding', 'home', 'history', 'insights', 'settings', 'measure', 'result', 'privacy', 'about', 'diagnostics'];
 const SOURCE_URL = 'https://github.com/abdullahmath/pulse';
-const DAY = 86_400_000;
+const DAY = 86_400_000, EXPORT_FILE = 'pulse-readings.csv';
+// 1×1 transparent GIF: without a poster, Android's WebView draws a grey play-button placeholder until the camera starts.
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 // ---------- shared pieces ----------
 function bar(app, title, { back = false, close = false, action = null } = {}) {
@@ -86,7 +88,7 @@ export function home(app) {
 // ---------- measure ----------
 export function measure(app) {
   const t = app.t, M = t.measure, CHECKS = ['face', 'distance', 'light', 'skin', 'still'];
-  const video = el('video', { playsinline: true, muted: true, 'aria-hidden': 'true' });
+  const video = el('video', { playsinline: true, muted: true, 'aria-hidden': 'true', poster: BLANK });
   video.muted = true;
   const overlay = el('canvas', { class: 'overlay', 'aria-hidden': 'true' }), live = el('canvas', { class: 'live', 'aria-hidden': 'true' });
   const stageMsg = el('p', { class: 'stage-msg' }), title = el('h2', { class: 'm-title' }), hint = el('p', { class: 'm-hint', 'aria-live': 'polite' });
@@ -214,7 +216,7 @@ export function result(app, id) {
       } }, icon('share'), R.share),
       saved && el('button', { class: 'btn quiet danger-text', type: 'button', onclick: async () => {
         if (!(await confirmSheet({ text: R.removeConfirm, confirm: R.remove, cancel: t.cancel }))) return;
-        app.history.remove(e.id); await app.flush(); toast(R.removed); app.back();
+        app.history.remove(e.id); await app.flush(); await forgetShared(EXPORT_FILE); toast(R.removed); app.back();
       } }, icon('trash'), R.remove)));
   return { node, title: R.title };
 }
@@ -299,12 +301,12 @@ export function settings(app) {
       row({ iconName: 'export', label: St.export, help: St.exportNote, onclick: async () => {
         const list = app.history.list();
         if (!list.length) return toast(St.exportEmpty);
-        if (!(await share({ title: St.export, file: { name: 'pulse-readings.csv', data: toCsv(list), type: 'text/csv' } }))) toast(t.shareFailed);
+        if (!(await share({ title: St.export, file: { name: EXPORT_FILE, data: toCsv(list), type: 'text/csv' } }))) toast(t.shareFailed);
       } }),
       row({ iconName: 'trash', label: St.removeAll, onclick: async () => {
-        if (!app.history.list().length) return toast(St.exportEmpty);
+        if (!app.history.list().length) { await forgetShared(EXPORT_FILE); return toast(St.exportEmpty); }
         if (!(await confirmSheet({ text: St.removeAllConfirm, confirm: St.removeAll, cancel: t.cancel }))) return;
-        app.history.clear(); await app.flush(); toast(St.removedAll);
+        app.history.clear(); await app.flush(); await forgetShared(EXPORT_FILE); toast(St.removedAll);
       } })),
     el('section', { class: 'group' }, el('h2', {}, St.groups.info),
       row({ iconName: 'shield', label: St.privacy, onclick: () => app.go('privacy') }),

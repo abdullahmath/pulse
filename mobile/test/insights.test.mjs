@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { periodStats } from '../www/app/insights-data.mjs';
+import { periodStats } from '../www/app/insights-data.js';
 
 const H = 3_600_000, D = 24 * H;
 const now = new Date(2026, 5, 15, 18, 0).getTime(); // 15 June 2026, 18:00 local

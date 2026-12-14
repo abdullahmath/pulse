@@ -8,6 +8,7 @@ playwright-report/
 e2e/screenshots/
 *.log
 e2e/.results/
+mobile/e2e/.results/
 # mobile app: dependencies, the generated www/ bundle, native build output, signing material
 mobile/node_modules/
 mobile/www/

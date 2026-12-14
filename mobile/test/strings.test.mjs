@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { en, ar } from '../www/app/strings.mjs';
+import { en, ar } from '../www/app/strings.js';
 
 // Same keys, same shapes, same function arity: a missing translation would show "undefined" on screen.
 function shape(v) {

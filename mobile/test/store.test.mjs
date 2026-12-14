@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openStore } from '../www/app/store.mjs';
-import { createHistory } from '../www/src/history.mjs';
+import { openStore } from '../www/app/store.js';
+import { createHistory } from '../www/src/history.js';
 
 // In-memory stand-in for the Capacitor Filesystem plugin: same calls, same errors for missing files.
 // failAt: name of a call that throws once, to simulate the app being killed or the disk filling up at that point.

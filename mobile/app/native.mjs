@@ -5,7 +5,7 @@ export const isNative = !!C?.isNativePlatform?.();
 export const platform = isNative ? C.getPlatform() : 'web';
 const plugin = (name) => (isNative ? C.registerPlugin(name) : null);
 const Haptics = plugin('Haptics'), Share = plugin('Share'), Notifications = plugin('LocalNotifications'), KeepAwake = plugin('KeepAwake');
-const SystemBars = plugin('SystemBars'), SplashScreen = plugin('SplashScreen'), App = plugin('App');
+const SystemBars = plugin('SystemBars'), SplashScreen = plugin('SplashScreen'), App = plugin('App'), WindowColor = platform === 'android' ? plugin('WindowColor') : null;
 export const Filesystem = plugin('Filesystem');
 const quiet = (p) => Promise.resolve(p).catch(() => {}); // a missing vibration or bar colour must never break a screen
 
@@ -22,9 +22,16 @@ export async function keepAwake(on) {
   else { quiet(wakeLock?.release()); wakeLock = null; }
 }
 
-/** 'light' | 'dark': the colour of the page behind the status and navigation bars. */
-export const setBars = (page) => SystemBars && quiet(SystemBars.setStyle({ style: page === 'dark' ? 'DARK' : 'LIGHT' }));
+/** 'light' | 'dark': the colour of the page behind the status and navigation bars (icons in the other colour). */
+export function setBars(page) {
+  if (!SystemBars) return;
+  quiet(SystemBars.setStyle({ style: page === 'dark' ? 'DARK' : 'LIGHT' }));
+  // Android with a WebView older than 140 draws the bars over the window, not the page: give it the page's colour.
+  if (WindowColor) quiet(WindowColor.set({ color: getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() }));
+}
 export const hideSplash = () => SplashScreen && quiet(SplashScreen.hide());
+/** Deletes the copy a file share left in the app's cache, so deleted readings leave nothing behind. */
+export const forgetShared = (name) => Filesystem && quiet(Filesystem.deleteFile({ path: name, directory: 'CACHE' }));
 
 /** Share text, or a text file (CSV) through the system share sheet. Resolves false if nothing could be shared. */
 export async function share({ title, text, file }) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateGates } from '../www/app/gates.mjs';
+import { evaluateGates } from '../www/app/gates.js';
 
 // One diagnostics record per reading: the measured camera numbers the session stores in entry.camera, plus fps and time.
 const rec = (o = {}) => ({ ts: 0, fps: 30, timeSource: 'capture', jitterMs: 2, frames: 1350, missed: 0, p95Ms: 8, startMs: 1200, cold: false, ...o });
