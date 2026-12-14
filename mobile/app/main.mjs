@@ -27,6 +27,7 @@ const app = {
   diag: {
     list: () => { const v = readJson(DIAG_KEY, []); return Array.isArray(v) ? v.filter((r) => r && Number.isFinite(r.ts)) : []; },
     add(rec) { store.setItem(DIAG_KEY, JSON.stringify([rec, ...app.diag.list()].slice(0, DIAG_MAX))); },
+    clear() { store.setItem(DIAG_KEY, '[]'); },
   },
   go, back, replace, render: () => show(stack.at(-1)),
 };

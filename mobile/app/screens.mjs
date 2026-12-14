@@ -11,7 +11,9 @@ import { confirmSheet, dayLabel, el, fmtNum, icon, startOfDay, timeLabel, toast 
 
 export const ROUTES = ['onboarding', 'home', 'history', 'insights', 'settings', 'measure', 'result', 'privacy', 'about', 'diagnostics'];
 const SOURCE_URL = 'https://github.com/abdullahmath/pulse';
-const DAY = 86_400_000, EXPORT_FILE = 'pulse-readings.csv';
+const DAY = 86_400_000, EXPORT_FILE = 'pulse-readings.csv', DIAG_FILE = 'pulse-diagnostics.json';
+// Copies left in the app's cache by earlier shares: deleting readings removes them too.
+const forgetExports = () => Promise.all([forgetShared(EXPORT_FILE), forgetShared(DIAG_FILE)]);
 // 1×1 transparent GIF: without a poster, Android's WebView draws a grey play-button placeholder until the camera starts.
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
@@ -216,7 +218,7 @@ export function result(app, id) {
       } }, icon('share'), R.share),
       saved && el('button', { class: 'btn quiet danger-text', type: 'button', onclick: async () => {
         if (!(await confirmSheet({ text: R.removeConfirm, confirm: R.remove, cancel: t.cancel }))) return;
-        app.history.remove(e.id); await app.flush(); await forgetShared(EXPORT_FILE); toast(R.removed); app.back();
+        app.history.remove(e.id); await app.flush(); await forgetExports(); toast(R.removed); app.back();
       } }, icon('trash'), R.remove)));
   return { node, title: R.title };
 }
@@ -304,9 +306,9 @@ export function settings(app) {
         if (!(await share({ title: St.export, file: { name: EXPORT_FILE, data: toCsv(list), type: 'text/csv' } }))) toast(t.shareFailed);
       } }),
       row({ iconName: 'trash', label: St.removeAll, onclick: async () => {
-        if (!app.history.list().length) { await forgetShared(EXPORT_FILE); return toast(St.exportEmpty); }
+        if (!app.history.list().length) { await forgetExports(); return toast(St.exportEmpty); }
         if (!(await confirmSheet({ text: St.removeAllConfirm, confirm: St.removeAll, cancel: t.cancel }))) return;
-        app.history.clear(); await app.flush(); await forgetShared(EXPORT_FILE); toast(St.removedAll);
+        app.history.clear(); app.diag.clear(); await app.flush(); await forgetExports(); toast(St.removedAll);
       } })),
     el('section', { class: 'group' }, el('h2', {}, St.groups.info),
       row({ iconName: 'shield', label: St.privacy, onclick: () => app.go('privacy') }),
@@ -345,7 +347,7 @@ export function diagnostics(app) {
       el('div', {}, el('h2', {}, name), el('p', { class: 'help' }, help)),
       el('div', { class: 'gate-value' }, el('span', { class: 'num' }, show(k, g[k].value)), el('span', { class: 'gate-status' }, D.status[g[k].status]))))),
     recs.length > 0 && el('button', { class: 'btn quiet', type: 'button', onclick: async () => {
-      if (!(await share({ title: D.export, file: { name: 'pulse-diagnostics.json', data: JSON.stringify({ gates: g, records: recs }, null, 2), type: 'application/json' } }))) toast(t.shareFailed);
+      if (!(await share({ title: D.export, file: { name: DIAG_FILE, data: JSON.stringify({ gates: g, records: recs }, null, 2), type: 'application/json' } }))) toast(t.shareFailed);
     } }, icon('export'), D.export));
   return { node, title: D.title };
 }

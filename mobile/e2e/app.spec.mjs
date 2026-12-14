@@ -161,6 +161,23 @@ test('history, result details and deleting a reading', async ({ page }) => {
   await expect(page.locator('.reading')).toHaveCount(3); // the 7-day filter is kept
 });
 
+test('deleting all readings also deletes the camera records kept for diagnostics', async ({ page }) => {
+  await seed(page);
+  await page.goto('/#/settings');
+  await page.evaluate(() => localStorage.setItem('pulse.diag.v1', JSON.stringify([{ ts: Date.now() - 3_600_000, fps: 30, timeSource: 'capture', jitterMs: 2, frames: 1300, missed: 3, p95Ms: 9, startMs: 1500, cold: true, grade: 'high' }])));
+  await page.goto('/#/diagnostics');
+  await page.reload();
+  await expect(page.getByText(en.diagnostics.sessions(1))).toBeVisible();
+  await page.goto('/#/settings');
+  await page.reload();
+  await page.getByRole('button', { name: en.settings.removeAll }).click();
+  await page.getByRole('dialog').getByRole('button', { name: en.settings.removeAll }).click();
+  await expect(page.locator('#toast')).toHaveText(en.settings.removedAll);
+  await page.goto('/#/diagnostics');
+  await page.reload();
+  await expect(page.getByText(en.diagnostics.empty)).toBeVisible();
+});
+
 test('trends: middle value, range and comparison from stored readings only', async ({ page }) => {
   await seed(page);
   await page.goto('/#/insights');
