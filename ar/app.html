@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>قراءاتك · Pulse</title>
+<meta name="description" content="قِس معدل نبضك بالكاميرا وراجع قراءاتك. كل شيء يبقى في هذا المتصفح.">
+<meta name="theme-color" content="#0e5e57">
+<link rel="alternate" hreflang="en" href="../app.html">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../styles.css">
+<script type="module" src="../app.mjs"></script>
+</head>
+<body class="app">
+<a class="skip" href="#main">انتقل إلى المحتوى</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="الصفحة الرئيسية لـ Pulse">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 14h5l2.5-6 4 12 3-9 1.5 3H24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Pulse
+    </a>
+    <nav class="nav" aria-label="القائمة الرئيسية">
+      <a href="#/" data-nav="home">قراءاتك</a>
+      <a class="hide-sm" href="./#how">كيف يعمل</a>
+      <a class="lang-switch" href="../app.html" lang="en" hreflang="en">English</a>
+      <a class="btn btn-primary" href="#/measure" data-nav="measure">افحص نبضك</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <noscript><div class="wrap"><p class="panel">يحتاج Pulse إلى JavaScript لقراءة الكاميرا. لا يُرسل أي شيء إلى أي مكان؛ كل شيء يعمل داخل هذه الصفحة.</p></div></noscript>
+
+  <section id="view-home" class="view" aria-labelledby="home-title" hidden>
+    <div class="wrap home">
+      <div class="home-start">
+        <h1 id="home-title" tabindex="-1">افحص نبضك</h1>
+        <p class="lede">اجلس مواجهًا لنافذة أو مصباح، وضع هاتفك أو حاسوبك بحيث لا يتحرك، واثبت لمدة 45 ثانية.</p>
+        <a class="btn btn-primary btn-lg" href="#/measure">ابدأ قراءة</a>
+        <p class="small muted">تتم معالجة الفيديو داخل هذا التبويب، ولا يُحفظ ولا يُرسل.</p>
+      </div>
+
+      <div class="home-latest" aria-labelledby="latest-title">
+        <h2 id="latest-title" class="h-small">آخر قراءة</h2>
+        <div id="latest"></div>
+      </div>
+
+      <div class="home-history" aria-labelledby="history-title">
+        <div class="row-between">
+          <h2 id="history-title" class="h-small">قراءاتك</h2>
+          <div class="row-actions"><button id="export-csv" class="btn btn-quiet" type="button" hidden>تنزيل CSV</button><button id="clear-history" class="btn btn-quiet btn-danger" type="button" hidden>حذف الكل</button></div>
+        </div>
+        <p class="small muted">محفوظة في هذا المتصفح فقط. مسح بيانات المتصفح يحذفها.</p>
+        <div id="trend"></div>
+        <ol id="history-list" class="history-list"></ol>
+      </div>
+
+      <div class="home-glossary" aria-labelledby="glossary-title">
+        <h2 id="glossary-title" class="h-small">ماذا تعني الأرقام</h2>
+        <details><summary>معدل النبض</summary><p>عدد النبضات في الدقيقة أثناء جلوسك بثبات. يتراوح لدى كثير من البالغين بين 60 و100 أثناء الراحة، وتؤثر فيه اللياقة والكافيين والتوتر والنشاط الأخير.</p></details>
+        <details><summary>تقدير الجودة</summary><p>مدى بروز نبض قلبك عن الضجيج ومدى ثباته. الجودة العالية تعني إشارة نظيفة، والمتوسطة تعني أن الرقم تقريبي، والمنخفضة تعني أنه قد يختلف بعدة نبضات في الدقيقة. وعندما تكون الإشارة ضعيفة جدًا، لا يعرض Pulse أي رقم.</p></details>
+        <details><summary>معدل التنفس</summary><p>عدد الأنفاس في الدقيقة، ويُحسب من تسارع نبضك وتغيّر قوته مع التنفس. يظهر فقط عندما تكون الإشارة قوية.</p></details>
+        <details><summary>تباين معدل ضربات القلب (RMSSD)</summary><p>مدى تغيّر الزمن بين النبضات، بالملّي ثانية. القيمة الأعلى تعني غالبًا حالة أكثر استرخاءً. تقديرات الكاميرا تميل إلى أن تكون أعلى قليلًا، ولا يعرضها Pulse إلا مع إشارة قوية وكاميرا تعمل بـ 28 إطارًا في الثانية أو أكثر.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-measure" class="view" aria-labelledby="measure-title" hidden>
+    <div class="wrap measure">
+      <div class="measure-stage">
+        <div class="stage">
+          <video id="video" playsinline muted aria-hidden="true"></video>
+          <canvas id="overlay" aria-hidden="true"></canvas>
+          <div id="stage-msg" class="stage-msg"></div>
+        </div>
+        <div class="trace-box">
+          <canvas id="trace" aria-hidden="true"></canvas>
+          <p class="small muted" id="trace-label">ستظهر إشارة نبضك هنا عند بدء القراءة.</p>
+        </div>
+      </div>
+      <div class="measure-side">
+        <h1 id="measure-title" tabindex="-1">استعد</h1>
+        <p id="measure-hint" class="muted" aria-live="polite"></p>
+        <ul id="checks" class="checks" aria-label="فحوصات الاستعداد">
+          <li data-check="face">الوجه ظاهر<span>انظر مباشرة إلى الكاميرا.</span></li>
+          <li data-check="distance">المسافة<span>على بُعد طول ذراع تقريبًا.</span></li>
+          <li data-check="light">الإضاءة على وجهك<span>واجه نافذة أو مصباحًا، وتجنّب الضوء من خلفك.</span></li>
+          <li data-check="skin">الجبهة والخدان ظاهرة<span>أبعد الشعر أو القبعة أو انعكاس النظارة.</span></li>
+          <li data-check="still">الثبات<span>أرح ذراعيك ولا تتكلم.</span></li>
+        </ul>
+        <div class="progress" id="progress" hidden>
+          <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-bg" cx="60" cy="60" r="52"/><circle id="ring" class="ring" cx="60" cy="60" r="52"/></svg>
+          <div class="progress-text"><span id="secs" class="num">45</span><span class="small muted">ثانية متبقية</span></div>
+        </div>
+        <p id="quality" class="quality" aria-live="polite" hidden></p>
+        <p id="camera-status" class="small muted camera-status" hidden></p>
+        <div class="measure-actions">
+          <button id="begin" class="btn btn-primary btn-lg" type="button">شغّل الكاميرا</button>
+          <button id="retry" class="btn btn-primary" type="button" hidden>حاول مرة أخرى</button>
+          <a id="cancel" class="btn btn-ghost" href="#/">إلغاء</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-result" class="view" aria-labelledby="result-title" hidden>
+    <div class="wrap result">
+      <p id="res-time" class="small muted"></p>
+      <div class="res-head">
+        <h1 id="result-title" tabindex="-1"><span id="res-hr" class="hr-value num"></span><span id="res-unit" class="hr-unit">نبضة/دقيقة</span></h1>
+        <span id="res-grade" class="badge"></span>
+      </div>
+      <p id="res-summary" class="lede"></p>
+      <p id="res-baseline" class="res-baseline" hidden></p>
+      <p id="res-context" class="muted"></p>
+      <figure id="res-figure" class="res-trace">
+        <svg id="res-svg" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-labelledby="res-cap"><g id="res-beats" class="beats"></g><polyline id="res-line"/></svg>
+        <figcaption id="res-cap" class="small muted">إشارة نبضك خلال آخر 10 ثوانٍ من القراءة. كل قمة هي نبضة قلب واحدة.</figcaption>
+      </figure>
+      <dl id="res-metrics" class="metrics"></dl>
+      <ul id="res-notes" class="notes"></ul>
+      <p class="small muted limit">قراءات الكاميرا تقديرات للعافية وليست قياسات طبية. إذا شعرت بتوعّك أو كانت لديك مخاوف بشأن قلبك، فاستخدم جهازًا طبيًا وتحدث إلى طبيب.</p>
+      <div class="res-actions">
+        <a class="btn btn-primary" href="#/measure">قِس مرة أخرى</a>
+        <a class="btn btn-ghost" href="#/">قراءاتك</a>
+        <button id="res-delete" class="btn btn-quiet btn-danger" type="button" hidden>احذف هذه القراءة</button>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "name": "phase0-dsp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pulse: private camera heart-rate check (rPPG) that runs entirely in the browser.",
+  "scripts": {
+    "test": "node --test",
+    "e2e": "playwright test",
+    "build": "node build.mjs",
+    "serve": "node serve.mjs",
+    "serve:dist": "node -e \"process.env.ROOT='dist';import('./serve.mjs')\"",
+    "bench": "node bench.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.0",
+    "@mediapipe/tasks-vision": "^0.10.21"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2"
+  }
+}

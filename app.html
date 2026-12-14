@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your readings · Pulse</title>
+<meta name="description" content="Measure your heart rate with your camera and review your readings. Everything stays in this browser.">
+<meta name="theme-color" content="#0e5e57">
+<link rel="alternate" hreflang="ar" href="ar/app.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body class="app">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="Pulse home">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 14h5l2.5-6 4 12 3-9 1.5 3H24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Pulse
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#/" data-nav="home">Your readings</a>
+      <a class="hide-sm" href="./#how">How it works</a>
+      <a class="lang-switch" href="ar/app.html" lang="ar" hreflang="ar">العربية</a>
+      <a class="btn btn-primary" href="#/measure" data-nav="measure">Check your pulse</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <noscript><div class="wrap"><p class="panel">Pulse needs JavaScript to read your camera. Nothing is sent anywhere; it all runs in this page.</p></div></noscript>
+
+  <!-- Readings (home) -->
+  <section id="view-home" class="view" aria-labelledby="home-title" hidden>
+    <div class="wrap home">
+      <div class="home-start">
+        <h1 id="home-title" tabindex="-1">Check your pulse</h1>
+        <p class="lede">Sit facing a window or lamp, rest your phone or laptop so it doesn't move, and hold still for 45 seconds.</p>
+        <a class="btn btn-primary btn-lg" href="#/measure">Start a reading</a>
+        <p class="small muted">Video is processed in this tab and never saved or sent.</p>
+      </div>
+
+      <div class="home-latest" aria-labelledby="latest-title">
+        <h2 id="latest-title" class="h-small">Latest reading</h2>
+        <div id="latest"></div>
+      </div>
+
+      <div class="home-history" aria-labelledby="history-title">
+        <div class="row-between">
+          <h2 id="history-title" class="h-small">Your readings</h2>
+          <div class="row-actions"><button id="export-csv" class="btn btn-quiet" type="button" hidden>Download CSV</button><button id="clear-history" class="btn btn-quiet btn-danger" type="button" hidden>Delete all</button></div>
+        </div>
+        <p class="small muted">Stored only in this browser. Clearing your browser data removes them.</p>
+        <div id="trend"></div>
+        <ol id="history-list" class="history-list"></ol>
+      </div>
+
+      <div class="home-glossary" aria-labelledby="glossary-title">
+        <h2 id="glossary-title" class="h-small">What the numbers mean</h2>
+        <details><summary>Heart rate</summary><p>Beats per minute while you sat still. Many adults sit between 60 and 100 at rest; fitness, caffeine, stress and recent activity all shift it.</p></details>
+        <details><summary>Quality grade</summary><p>How clearly your heartbeat stood out from noise and how steady it stayed. High means a clean signal. Medium means the number is approximate. Low means it may be off by several beats per minute. When the signal is too weak, Pulse shows no number.</p></details>
+        <details><summary>Breathing rate</summary><p>Breaths per minute, worked out from how your pulse speeds up and swells as you breathe. Shown only when the signal is strong.</p></details>
+        <details><summary>Heart rate variability (RMSSD)</summary><p>How much the time between beats varies, in milliseconds. Higher usually means a more relaxed state. Camera estimates tend to read a little high, and Pulse shows it only for strong signals from cameras running at 28 frames per second or more.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- Measurement -->
+  <section id="view-measure" class="view" aria-labelledby="measure-title" hidden>
+    <div class="wrap measure">
+      <div class="measure-stage">
+        <div class="stage">
+          <video id="video" playsinline muted aria-hidden="true"></video>
+          <canvas id="overlay" aria-hidden="true"></canvas>
+          <div id="stage-msg" class="stage-msg"></div>
+        </div>
+        <div class="trace-box">
+          <canvas id="trace" aria-hidden="true"></canvas>
+          <p class="small muted" id="trace-label">Your pulse signal appears here once the reading starts.</p>
+        </div>
+      </div>
+      <div class="measure-side">
+        <h1 id="measure-title" tabindex="-1">Get ready</h1>
+        <p id="measure-hint" class="muted" aria-live="polite"></p>
+        <ul id="checks" class="checks" aria-label="Readiness checks">
+          <li data-check="face">Face in view<span>Look straight at the camera.</span></li>
+          <li data-check="distance">Distance<span>About an arm's length away.</span></li>
+          <li data-check="light">Light on your face<span>Face a window or lamp; avoid light behind you.</span></li>
+          <li data-check="skin">Forehead and cheeks visible<span>Move hair, hats or glasses glare out of the way.</span></li>
+          <li data-check="still">Holding still<span>Rest your arms and don't talk.</span></li>
+        </ul>
+        <div class="progress" id="progress" hidden>
+          <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-bg" cx="60" cy="60" r="52"/><circle id="ring" class="ring" cx="60" cy="60" r="52"/></svg>
+          <div class="progress-text"><span id="secs" class="num">45</span><span class="small muted">seconds left</span></div>
+        </div>
+        <p id="quality" class="quality" aria-live="polite" hidden></p>
+        <p id="camera-status" class="small muted camera-status" hidden></p>
+        <div class="measure-actions">
+          <button id="begin" class="btn btn-primary btn-lg" type="button">Turn on camera</button>
+          <button id="retry" class="btn btn-primary" type="button" hidden>Try again</button>
+          <a id="cancel" class="btn btn-ghost" href="#/">Cancel</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Result -->
+  <section id="view-result" class="view" aria-labelledby="result-title" hidden>
+    <div class="wrap result">
+      <p id="res-time" class="small muted"></p>
+      <div class="res-head">
+        <h1 id="result-title" tabindex="-1"><span id="res-hr" class="hr-value num"></span><span id="res-unit" class="hr-unit">bpm</span></h1>
+        <span id="res-grade" class="badge"></span>
+      </div>
+      <p id="res-summary" class="lede"></p>
+      <p id="res-baseline" class="res-baseline" hidden></p>
+      <p id="res-context" class="muted"></p>
+      <figure id="res-figure" class="res-trace">
+        <svg id="res-svg" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-labelledby="res-cap"><g id="res-beats" class="beats"></g><polyline id="res-line"/></svg>
+        <figcaption id="res-cap" class="small muted">Your pulse signal over the last 10 seconds of the reading. Each peak is one heartbeat.</figcaption>
+      </figure>
+      <dl id="res-metrics" class="metrics"></dl>
+      <ul id="res-notes" class="notes"></ul>
+      <p class="small muted limit">Camera readings are wellness estimates, not medical measurements. If you feel unwell or have concerns about your heart, use a medical device and speak to a clinician.</p>
+      <div class="res-actions">
+        <a class="btn btn-primary" href="#/measure">Measure again</a>
+        <a class="btn btn-ghost" href="#/">Your readings</a>
+        <button id="res-delete" class="btn btn-quiet btn-danger" type="button" hidden>Delete this reading</button>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

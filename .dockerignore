@@ -1,0 +1,9 @@
+node_modules
+dist
+nginx-headers.conf
+# real recordings are biometric data: never put them in an image
+traces
+e2e
+test-results
+playwright-report
+*.log

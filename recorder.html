@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research Recorder</title>
+<style>
+  :root {
+    --bg: #fbfbfa; --surface: #fff; --surface-2: #f2f3f1; --border: #e3e5e1;
+    --text: #15181a; --text-2: #4a5157; --brand: #0f6e6a; --brand-strong: #0a524f;
+    --ok: #2e7d4f; --warn: #b7791f; --alert: #c2412d; --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) { :root {
+    --bg: #0d1113; --surface: #151b1e; --surface-2: #1c2427; --border: #2a3438;
+    --text: #eef2f3; --text-2: #b4bec2; --brand: #3fb8ae; --brand-strong: #6fd0c7;
+  } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; } h2 { font-size: 1.1rem; margin: 0 0 12px; }
+  p.lead { color: var(--text-2); margin: 0 0 20px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .stage { position: relative; aspect-ratio: 4 / 3; background: #000; border-radius: 10px; overflow: hidden; }
+  .stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  .stage .placeholder { position: absolute; inset: 0; display: grid; place-items: center; color: #b4bec2; text-align: center; padding: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .chip { background: var(--surface-2); border-radius: 999px; padding: 4px 12px; font-size: .875rem; font-variant-numeric: tabular-nums; }
+  .chip.warn { background: color-mix(in srgb, var(--warn) 18%, transparent); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--brand); background: transparent; color: var(--brand); font: inherit; font-weight: 600; cursor: pointer; }
+  button.primary { background: var(--brand); color: #fff; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--brand-strong); outline-offset: 2px; }
+  label { display: block; font-size: .875rem; color: var(--text-2); margin: 10px 0 4px; }
+  input, select, textarea { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
+  progress { width: 100%; height: 10px; margin-top: 12px; accent-color: var(--brand); }
+  #status { min-height: 1.5em; margin: 8px 0 0; }
+  #status.error { color: var(--alert); } #status.ok { color: var(--ok); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); font-size: .925rem; }
+  .grade { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 600; color: #fff; }
+  .grade.high { background: var(--ok); } .grade.medium { background: var(--warn); } .grade.low, .grade.rejected { background: var(--alert); }
+  .big { font-size: 2.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .muted { color: var(--text-2); font-size: .875rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>rPPG trace recorder</h1>
+  <p class="lead">Phase 0 research tool. Video is processed in this page only. The saved trace contains one average color per frame for three skin areas, not images. Nothing is uploaded.</p>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="cam-h">
+      <h2 id="cam-h">Camera</h2>
+      <div class="stage">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div class="placeholder" id="placeholder">Start the camera, then keep your face inside the oval.<br>Sit still, face an even light source, don't talk.</div>
+      </div>
+      <div class="chips" aria-live="polite">
+        <span class="chip" id="chip-fps">fps —</span>
+        <span class="chip" id="chip-luma">brightness —</span>
+        <span class="chip" id="chip-sat">glare —</span>
+      </div>
+      <div class="row">
+        <button id="btn-start" class="primary">Start camera</button>
+        <button id="btn-record" disabled>Record</button>
+        <button id="btn-stop" disabled>Stop</button>
+      </div>
+      <progress id="progress" max="1" value="0" aria-label="Recording progress"></progress>
+      <p id="status" role="status"></p>
+    </section>
+
+    <section class="card" aria-labelledby="ref-h">
+      <h2 id="ref-h">Reference & conditions</h2>
+      <label for="duration">Recording length</label>
+      <select id="duration"><option value="30">30 s</option><option value="60" selected>60 s</option><option value="90">90 s</option></select>
+      <label for="ref-hr">Reference heart rate (bpm), from a pulse oximeter or chest strap</label>
+      <input id="ref-hr" type="number" inputmode="decimal" min="30" max="220" step="0.1">
+      <label for="ref-rr">Reference breaths per minute (optional, count for 60 s)</label>
+      <input id="ref-rr" type="number" inputmode="decimal" min="4" max="40" step="0.1">
+      <label for="ref-device">Reference device</label>
+      <input id="ref-device" type="text" maxlength="80" placeholder="e.g. finger pulse oximeter">
+      <label for="lighting">Lighting</label>
+      <select id="lighting"><option>daylight, facing window</option><option>indoor ceiling light</option><option>desk lamp in front</option><option>dim</option><option>backlit</option></select>
+      <label for="notes">Notes (skin tone scale, glasses, movement…)</label>
+      <textarea id="notes" rows="2" maxlength="500"></textarea>
+      <div class="row" style="margin-top:12px">
+        <button id="btn-download" disabled>Download trace</button>
+        <label class="muted" style="margin:0;align-self:center" for="file">or analyze a saved trace:</label>
+        <input id="file" type="file" accept="application/json,.json" style="width:auto;min-height:0;border:0;padding:0">
+      </div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px" aria-labelledby="res-h" id="results" hidden>
+    <h2 id="res-h">Result</h2>
+    <div id="results-body"></div>
+  </section>
+</main>
+<script type="module" src="./recorder.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+nginx-headers.conf
+# real recordings are biometric data: kept on this computer only
+traces/
+test-results/
+playwright-report/
+e2e/screenshots/
+*.log
+e2e/.results/
