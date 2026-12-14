@@ -1,21 +1,20 @@
 // Pulse app: readings list, guided measurement, results. All processing stays in this tab.
-import { analyzeTrace, bandpass, pos, resample, slidingHr, HR_BAND } from './src/dsp.mjs';
-import { createFaceTracker, faceFrame, regionPolygons, regionsBounds, sampleRegions, REGIONS } from './src/face.mjs';
+import { regionPolygons } from './src/face.mjs';
 import { baseline, createHistory, toCsv } from './src/history.mjs';
+import { createMeasurement, MEASURE_S } from './src/session.mjs';
 import { ar, en } from './src/strings.mjs';
 
-const MEASURE_S = 45, DETECT_EVERY_MS = 100, LOST_FACE_MS = 1500, READY_HOLD_MS = 1500, FS = 30;
 const $ = (id) => document.getElementById(id);
 const history = createHistory();
 const views = { home: $('view-home'), measure: $('view-measure'), result: $('view-result') };
 const S = document.documentElement.lang === 'ar' ? ar : en;
 const fmtTime = new Intl.DateTimeFormat(S.locale, { dateStyle: 'medium', timeStyle: 'short' });
-let session = null, attempt = null, trackerPromise = null;
+let attempt = null;
 
 // ---------------- Router ----------------
 function route() {
   const h = location.hash || '#/';
-  if (!h.startsWith('#/measure')) stopSession();
+  if (!h.startsWith('#/measure')) stopMeasure();
   const name = h.startsWith('#/measure') ? 'measure' : h.startsWith('#/result/') ? 'result' : 'home';
   for (const [k, el] of Object.entries(views)) el.hidden = k !== name;
   document.title = S.titles[name];
@@ -27,7 +26,7 @@ function route() {
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
-window.addEventListener('pagehide', stopSession);
+window.addEventListener('pagehide', stopMeasure);
 
 // ---------------- Home ----------------
 function el(tag, attrs = {}, ...children) {
@@ -85,10 +84,9 @@ $('clear-history').addEventListener('click', (ev) => {
 });
 
 // ---------------- Measurement ----------------
-const video = $('video'), overlay = $('overlay'), work = document.createElement('canvas');
+// The loop itself lives in src/session.mjs (shared with the mobile app); this section only renders it.
+const video = $('video'), overlay = $('overlay');
 const RES_CAP = $('res-cap').textContent;
-const wctx = work.getContext('2d', { willReadFrequently: true });
-
 
 function setState(state, title, hint, { stageMsg = null } = {}) {
   views.measure.dataset.state = state;
@@ -104,158 +102,41 @@ function setState(state, title, hint, { stageMsg = null } = {}) {
   $('stage-msg').hidden = !stageMsg;
 }
 
+const m = createMeasurement(video, {
+  state(name) {
+    if (name === 'starting') setState('starting', S.starting[0], S.starting[1], { stageMsg: S.starting[2] });
+    if (name === 'positioning') setState('positioning', ...S.positioning);
+    if (name === 'measuring') { setState('measuring', ...S.measuring); $('trace-label').textContent = S.traceLive; }
+    if (name === 'analyzing') { clearCanvas(overlay); setState('analyzing', S.analyzing[0], S.analyzing[1], { stageMsg: S.analyzing[2] }); }
+  },
+  frame({ checks, dir, ready, face, samples, width, height }) {
+    if (overlay.width !== width || overlay.height !== height) { overlay.width = width; overlay.height = height; }
+    for (const li of $('checks').children) li.dataset.state = checks[li.dataset.check] ? 'ok' : 'bad';
+    drawOverlay(face, samples);
+    const first = Object.keys(checks).find((k) => !checks[k]);
+    if (m.state === 'positioning') $('measure-hint').textContent = ready ? S.startingNow : first in dir ? S.hints[dir[first]] : S.positioning[1];
+    else if (m.state === 'measuring') $('measure-hint').textContent = !checks.still ? S.hints.still : !checks.light ? S.hints[dir.light] : S.measuring[1];
+  },
+  progress: updateProgress,
+  camera({ width, height, fps, low }) {
+    $('camera-status').textContent = S.cameraStatus(width, height, Math.round(fps), low);
+    $('camera-status').hidden = false;
+  },
+  quality(cls) { $('quality').className = `quality q-${cls}`; $('quality').textContent = S.quality[cls]; },
+  trace: drawLiveTrace,
+  done(entry) {
+    if (entry.grade === 'rejected') { attempt = entry; location.hash = '#/result/attempt'; return; }
+    history.add(entry);
+    location.hash = `#/result/${encodeURIComponent(entry.id)}`;
+  },
+  fail,
+});
+
 function initMeasure() {
-  stopSession();
+  stopMeasure();
   $('trace-label').textContent = S.traceIdle;
   clearCanvas($('trace'));
   setState('primer', S.primer[0], S.primer[1], { stageMsg: S.primer[2] });
-}
-
-async function beginMeasure() {
-  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return fail('unsupported');
-  setState('starting', S.starting[0], S.starting[1], { stageMsg: S.starting[2] });
-  const token = {};
-  session = { token };
-  let stream;
-  try {
-    trackerPromise ??= createFaceTracker();
-    [stream] = await Promise.all([
-      navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } }),
-      trackerPromise.catch((e) => { trackerPromise = null; throw Object.assign(e, { name: 'model' }); }),
-    ]);
-  } catch (e) {
-    stream?.getTracks().forEach((t) => t.stop());
-    if (session?.token === token) fail(S.errors[e.name] ? e.name : 'NotReadableError');
-    return;
-  }
-  if (session?.token !== token) { stream.getTracks().forEach((t) => t.stop()); return; } // user left meanwhile
-  const tracker = await trackerPromise;
-  tracker.onResult = (kp, ts) => onFace(token, kp, ts);
-  const track = stream.getVideoTracks()[0], settings = track.getSettings?.() ?? {};
-  track.addEventListener('ended', () => { if (session?.token === token) fail('ended'); }); // unplugged or taken by the OS
-  video.srcObject = stream;
-  try { await video.play(); } catch { /* autoplay of muted video is allowed; frames still arrive */ }
-  work.width = overlay.width = video.videoWidth || 640;
-  work.height = overlay.height = video.videoHeight || 480;
-  Object.assign(session, {
-    stream, tracker, frame: null, lastDetect: -Infinity, lastSeen: -Infinity, prevMid: null, motion: 0, readySince: null,
-    t0: null, t: [], r: [], g: [], b: [], rois: Object.fromEntries(Object.keys(REGIONS).map((k) => [k, { r: [], g: [], b: [] }])),
-    lumaSum: 0, lastDraw: 0, lastQuality: 0, procMs: [], lastMediaTime: -1,
-    // What the camera really does, not what was asked: the browser's setting is often 30 while frames arrive at 20.
-    cam: { width: work.width, height: work.height, fpsSetting: settings.frameRate ?? null }, timeSource: null,
-    recent: [], frames: 0, missed: 0, lastPresented: null, moving: 0, lastCamStatus: 0,
-  });
-  setState('positioning', ...S.positioning);
-  nextFrame(token);
-}
-
-function nextFrame(token) {
-  if (session?.token !== token || !session.stream) return;
-  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback((now, meta) => onFrame(token, now, meta));
-  else requestAnimationFrame((now) => onFrame(token, now, null));
-}
-
-function smoothFrame(prev, f) {
-  if (!prev) return f;
-  const a = 0.4, ang = Math.atan2(f.ux.y, f.ux.x), pAng = Math.atan2(prev.ux.y, prev.ux.x);
-  const th = pAng + a * Math.atan2(Math.sin(ang - pAng), Math.cos(ang - pAng));
-  return { mid: { x: prev.mid.x + a * (f.mid.x - prev.mid.x), y: prev.mid.y + a * (f.mid.y - prev.mid.y) }, iod: prev.iod + a * (f.iod - prev.iod),
-    ux: { x: Math.cos(th), y: Math.sin(th) }, uy: { x: -Math.sin(th), y: Math.cos(th) } };
-}
-
-function onFace(token, kp, ts) {
-  const s = session;
-  if (s?.token !== token || !kp) return;
-  const f = faceFrame(kp, work.width, work.height);
-  if (s.prevMid) s.motion = 0.6 * s.motion + 0.4 * (Math.hypot(f.mid.x - s.prevMid.x, f.mid.y - s.prevMid.y) / f.iod);
-  s.prevMid = f.mid; s.frame = smoothFrame(s.frame, f); s.lastSeen = ts;
-}
-
-function onFrame(token, now, meta) {
-  const s = session;
-  if (s?.token !== token || !s.stream) return;
-  if (!meta) { if (video.currentTime === s.lastMediaTime) return nextFrame(token); s.lastMediaTime = video.currentTime; }
-  // One clock for the whole reading: camera capture time when the browser gives it, else the frame's media time,
-  // else display time (rAF fallback). Mixing them would add the capture-to-display delay as fake jitter.
-  s.timeSource ??= meta?.captureTime != null ? 'capture' : meta?.mediaTime != null ? 'media' : 'display';
-  const frameT = s.timeSource === 'capture' ? meta?.captureTime / 1000 : s.timeSource === 'media' ? meta?.mediaTime : now / 1000;
-  if (!Number.isFinite(frameT)) return nextFrame(token);
-  if (meta?.presentedFrames != null) { // frames the camera delivered that this loop never saw
-    if (s.lastPresented != null) s.missed += Math.max(0, meta.presentedFrames - s.lastPresented - 1);
-    s.lastPresented = meta.presentedFrames;
-  }
-  s.frames++;
-  s.recent.push(frameT); if (s.recent.length > 31) s.recent.shift();
-  if (now - s.lastCamStatus > 1000 && s.recent.length > 10) { s.lastCamStatus = now; showCameraStatus(s); }
-  const t0p = performance.now(), W = work.width, H = work.height;
-
-  // Face detection is the expensive step: it runs in a worker, at most every 100 ms; skin sampling uses the latest face.
-  if (now - s.lastDetect >= DETECT_EVERY_MS && !s.tracker.busy) { s.lastDetect = now; s.tracker.request(video, now); }
-  const faceOk = now - s.lastSeen < 500;
-  let samples = null;
-  if (s.frame && faceOk) {
-    const bb = regionsBounds(s.frame, W, H);
-    if (bb.w > 0 && bb.h > 0) { wctx.drawImage(video, 0, 0, W, H); samples = sampleRegions(wctx.getImageData(bb.x, bb.y, bb.w, bb.h), bb.x, bb.y, s.frame); }
-  }
-  const skin = samples ? Object.values(samples).filter((x) => x.mean && x.skinFrac > 0.4) : [];
-  const n = skin.reduce((a, x) => a + x.n, 0);
-  const mean = n ? [0, 1, 2].map((c) => skin.reduce((a, x) => a + x.mean[c] * x.n, 0) / n) : null;
-  const luma = mean ? 0.299 * mean[0] + 0.587 * mean[1] + 0.114 * mean[2] : 0;
-  const iodFrac = s.frame ? s.frame.iod / W : 0;
-  const checks = {
-    face: faceOk,
-    distance: faceOk && iodFrac > 0.08 && iodFrac < 0.32,
-    light: faceOk && luma > 55 && luma < 215,
-    skin: skin.length >= 2,
-    still: faceOk && s.motion < 0.06,
-  };
-  const hints = {
-    distance: iodFrac <= 0.08 ? S.hints.closer : S.hints.back,
-    light: luma <= 55 ? S.hints.dark : S.hints.bright,
-  };
-  for (const li of $('checks').children) li.dataset.state = checks[li.dataset.check] ? 'ok' : 'bad';
-  drawOverlay(s.frame && faceOk ? s.frame : null, samples);
-  const allOk = Object.values(checks).every(Boolean);
-
-  if (views.measure.dataset.state === 'positioning') {
-    if (allOk) {
-      s.readySince ??= now;
-      $('measure-hint').textContent = S.startingNow;
-      if (now - s.readySince >= READY_HOLD_MS) startRecording();
-    } else {
-      s.readySince = null;
-      const first = Object.keys(checks).find((k) => !checks[k]);
-      $('measure-hint').textContent = hints[first] ?? S.positioning[1];
-    }
-  } else if (views.measure.dataset.state === 'measuring') {
-    if (now - s.lastSeen > LOST_FACE_MS) return fail('lost-face');
-    if (!mean) s.rec.noSkin++; // left as a gap in the timestamps: the analysis measures it, never fills it silently
-    if (mean) {
-      const ts = frameT;
-      s.t0 ??= ts;
-      s.moving += checks.still ? 0 : 1;
-      s.t.push(ts - s.t0); s.r.push(mean[0]); s.g.push(mean[1]); s.b.push(mean[2]); s.lumaSum += luma;
-      for (const k of Object.keys(REGIONS)) { // a region briefly without skin carries its last value (or the face mean)
-        const src = samples[k]?.mean ?? (s.rois[k].r.length ? [s.rois[k].r.at(-1), s.rois[k].g.at(-1), s.rois[k].b.at(-1)] : mean);
-        s.rois[k].r.push(src[0]); s.rois[k].g.push(src[1]); s.rois[k].b.push(src[2]);
-      }
-    }
-    const elapsed = s.t.length ? s.t.at(-1) : 0;
-    updateProgress(elapsed);
-    $('measure-hint').textContent = !checks.still ? S.hints.still : !checks.light ? hints.light : S.measuring[1];
-    if (now - s.lastDraw > 250 && elapsed > 3) { s.lastDraw = now; drawLiveTrace(s); }
-    if (now - s.lastQuality > 1000 && elapsed > 10) { s.lastQuality = now; showLiveQuality(s); }
-    s.procMs.push(performance.now() - t0p);
-    if (elapsed >= MEASURE_S) return finishRecording();
-  }
-  nextFrame(token);
-}
-
-function startRecording() {
-  session.rec = { frames: session.frames, missed: session.missed, noSkin: 0 };
-  setState('measuring', ...S.measuring);
-  $('trace-label').textContent = S.traceLive;
-  updateProgress(0);
 }
 
 const RING = 2 * Math.PI * 52;
@@ -266,36 +147,16 @@ function updateProgress(elapsed) {
   $('secs').textContent = String(Math.max(0, Math.ceil(MEASURE_S - elapsed)));
 }
 
-function pulseSignal(s, seconds) {
-  const t = s.t, i0 = Math.max(0, t.findIndex((x) => x >= t.at(-1) - seconds));
-  const tt = t.slice(i0), R = resample(tt, s.r.slice(i0), FS), G = resample(tt, s.g.slice(i0), FS), B = resample(tt, s.b.slice(i0), FS);
-  return bandpass(pos(R, G, B, FS), ...HR_BAND, FS);
-}
-
-function drawLiveTrace(s) {
-  const c = $('trace'), sig = pulseSignal(s, 8), ctx = c.getContext('2d'), dpr = devicePixelRatio || 1;
+function drawLiveTrace(sig) {
+  const c = $('trace'), ctx = c.getContext('2d'), dpr = devicePixelRatio || 1;
   c.width = c.clientWidth * dpr; c.height = c.clientHeight * dpr;
-  const m = Math.max(...sig.map(Math.abs)) || 1;
+  const peak = Math.max(...sig.map(Math.abs)) || 1;
   ctx.clearRect(0, 0, c.width, c.height);
   ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--signal');
   ctx.lineWidth = 2 * dpr; ctx.lineJoin = 'round';
   ctx.beginPath();
-  sig.forEach((v, i) => ctx[i ? 'lineTo' : 'moveTo']((i / (sig.length - 1)) * c.width, c.height / 2 - (v / m) * c.height * 0.42));
+  sig.forEach((v, i) => ctx[i ? 'lineTo' : 'moveTo']((i / (sig.length - 1)) * c.width, c.height / 2 - (v / peak) * c.height * 0.42));
   ctx.stroke();
-}
-
-const liveFps = (s) => (s.recent.length > 1 ? (s.recent.length - 1) / (s.recent.at(-1) - s.recent[0]) : NaN);
-function showCameraStatus(s) {
-  const fps = liveFps(s);
-  $('camera-status').textContent = S.cameraStatus(s.cam.width, s.cam.height, Math.round(fps), fps < 27.5);
-  $('camera-status').hidden = false;
-}
-
-function showLiveQuality(s) {
-  const q = slidingHr(pulseSignal(s, 10), FS, 10).snrDb;
-  const [cls, text] = q >= 3 ? ['good', S.quality.good] : q >= 0 ? ['fair', S.quality.fair] : ['weak', S.quality.weak];
-  $('quality').className = `quality q-${cls}`;
-  $('quality').textContent = text;
 }
 
 function drawOverlay(frame, samples) {
@@ -315,48 +176,21 @@ function drawOverlay(frame, samples) {
 
 function clearCanvas(c) { c.getContext('2d').clearRect(0, 0, c.width, c.height); }
 
-function stopSession() {
-  if (!session) return;
-  session.stream?.getTracks().forEach((t) => t.stop());
-  session = null;
-  video.srcObject = null;
+function stopMeasure() {
+  m.stop();
   clearCanvas(overlay);
 }
 
 function fail(code) {
-  stopSession();
+  stopMeasure();
   const [title, hint] = S.errors[code] ?? S.errors.NotReadableError;
   setState('error', title, hint, { stageMsg: title });
 }
 
-function finishRecording() {
-  const s = session;
-  setState('analyzing', S.analyzing[0], S.analyzing[1], { stageMsg: S.analyzing[2] });
-  stopSession(); // camera off as soon as recording ends
-  const proc = [...s.procMs].sort((a, b) => a - b);
-  performance.mark('pulse-measurement', { detail: { frames: s.t.length, fps: (s.t.length - 1) / s.t.at(-1), delivered: s.frames - s.rec.frames, missed: s.missed - s.rec.missed, timeSource: s.timeSource, p50Ms: proc[Math.floor(proc.length / 2)], p95Ms: proc[Math.floor(proc.length * 0.95)] } });
-  const frames = s.frames - s.rec.frames, missed = s.missed - s.rec.missed;
-  const stats = { luma: s.lumaSum / s.t.length, motionFrac: s.moving / s.t.length, droppedFrac: missed / (frames + missed || 1) };
-  setTimeout(() => {
-    const a = analyzeTrace({ t: s.t, r: s.r, g: s.g, b: s.b, rois: s.rois, stats });
-    // The stored waveform is the exact signal the number came from (chosen method, skin regions), cut to ≤150 points.
-    const w = a.wave ?? { x: [], beats: [], fs: FS }, step = Math.max(1, Math.ceil(w.x.length / 150));
-    const entry = {
-      id: crypto.randomUUID(), ts: Date.now(), hr: a.hr, grade: a.grade, snrDb: a.snrDb, spreadBpm: a.spreadBpm, rr: a.rr,
-      rmssd: a.hrv?.rmssdMs ?? null, sdnn: a.hrv?.sdnnMs ?? null, fps: a.fps, durationS: a.durationS, flags: a.flags, method: a.method,
-      trace: w.x.filter((_, i) => i % step === 0), traceS: w.x.length / w.fs, traceBeats: w.beats,
-      camera: { ...s.cam, timeSource: s.timeSource, frames, missed, noSkin: s.rec.noSkin, motionFrac: stats.motionFrac, version: a.version },
-    };
-    if (a.grade === 'rejected') { attempt = entry; location.hash = '#/result/attempt'; return; }
-    history.add(entry);
-    location.hash = `#/result/${encodeURIComponent(entry.id)}`;
-  }, 30);
-}
-
-$('begin').addEventListener('click', beginMeasure);
+$('begin').addEventListener('click', () => m.start());
 $('retry').addEventListener('click', initMeasure);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && session?.stream) views.measure.dataset.state === 'measuring' ? fail('hidden') : initMeasure();
+  if (document.hidden && m.running) m.state === 'measuring' ? fail('hidden') : initMeasure();
 });
 
 // ---------------- Result ----------------

@@ -89,6 +89,19 @@ test('camera unplugged or taken by another app: clear error, camera released', a
   expect(await cameraReleased(page)).toBe(true);
 });
 
+test('face tracking fails to load: clear error, camera released', async ({ page }) => {
+  await fakeCamera(page);
+  // The worker reports a load failure, as it does when the model or WebAssembly cannot load.
+  await page.addInitScript(() => {
+    window.Worker = class { constructor() { setTimeout(() => this.onmessage?.({ data: { type: 'error', message: 'test: model unavailable' } }), 50); } postMessage() {} terminate() {} };
+  });
+  await page.goto('/app.html#/measure');
+  test.skip(await noCameraApi(page), 'this browser build has no camera API (Playwright WebKit on Windows)');
+  await page.getByRole('button', { name: 'Turn on camera' }).click();
+  await expect(page.getByRole('heading', { name: 'Face tracking could not load' })).toBeVisible();
+  expect(await cameraReleased(page), 'camera turned off after the failure').toBe(true);
+});
+
 test('full reading on a synthetic 72 bpm face gives a graded result near 72 and saves it', async ({ page }) => {
   test.skip(test.info().project.name === 'mobile', 'long run: skipped on the mobile emulation (covered by desktop Chromium)');
   await fakeCamera(page, { hr: 72 });

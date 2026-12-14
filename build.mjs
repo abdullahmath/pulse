@@ -4,7 +4,7 @@ import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { SECURITY_HEADERS } from './headers.mjs';
 
 const out = 'dist';
-const files = ['index.html', 'app.html', 'ar/index.html', 'ar/app.html', 'app.mjs', 'src/strings.mjs', 'styles.css', 'favicon.svg', 'src/dsp.mjs', 'src/face.mjs', 'src/face-worker.js', 'src/history.mjs', 'models/blaze_face_short_range.tflite'];
+const files = ['index.html', 'app.html', 'ar/index.html', 'ar/app.html', 'app.mjs', 'src/strings.mjs', 'styles.css', 'favicon.svg', 'src/dsp.mjs', 'src/session.mjs', 'src/face.mjs', 'src/face-worker.js', 'src/history.mjs', 'models/blaze_face_short_range.tflite'];
 const vendor = {
   'node_modules/@mediapipe/tasks-vision/vision_bundle.cjs': 'vendor/mediapipe/vision_bundle.cjs',
   'node_modules/@mediapipe/tasks-vision/wasm': 'vendor/mediapipe/wasm',
