@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Same policy as the website: no third-party origins, no inline code; the app makes no network requests. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; worker-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="color-scheme" content="light dark">
+  <title>Pulse</title>
+  <link rel="stylesheet" href="/app/mobile.css">
+  <script src="/vendor/capacitor/capacitor.js"></script>
+  <script type="module" src="/app/main.mjs"></script>
+</head>
+<body>
+  <main id="screen" tabindex="-1"></main>
+  <nav id="tabs" class="tabs" hidden></nav>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

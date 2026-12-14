@@ -1,0 +1,11 @@
+{
+  "appId": "io.github.abdullahmath.pulse",
+  "appName": "Pulse",
+  "webDir": "www",
+  "loggingBehavior": "debug",
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "showSpinner": false, "launchFadeOutDuration": 150 },
+    "SystemBars": { "insetsHandling": "css" },
+    "LocalNotifications": { "smallIcon": "ic_stat_pulse", "iconColor": "#0E5E57" }
+  }
+}
