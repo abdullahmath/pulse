@@ -9,8 +9,8 @@
     "sync": "node build.mjs && cap sync",
     "test": "node build.mjs && node --test",
     "e2e": "node build.mjs && node ../node_modules/@playwright/test/cli.js test",
-    "android:debug": "node build.mjs && cap sync android && cd android && gradlew assembleDebug",
-    "android:bundle": "node build.mjs && cap sync android && cd android && gradlew bundleRelease"
+    "android:debug": "node build.mjs && cap sync android && node tools/gradle.mjs assembleDebug",
+    "android:bundle": "node build.mjs && cap sync android && node tools/gradle.mjs bundleRelease"
   },
   "dependencies": {
     "@capacitor-community/keep-awake": "9.0.0",
