@@ -10,6 +10,8 @@ test.beforeEach(({ page, browserName }) => {
   page.on('console', (m) => {
     // axe injects its own <style>; only WebKit reports CSP blocking it (pages checked clean without axe). Chromium still guards inline styles.
     if (browserName === 'webkit' && m.text().startsWith('Refused to apply a stylesheet')) return;
+    // MediaPipe's CPU face detector announces itself on stderr, which the console reports as an error. Not a failure.
+    if (m.text() === 'INFO: Created TensorFlow Lite XNNPACK delegate for CPU.') return;
     if (m.type() === 'error') errors.push(m.text());
   });
 });

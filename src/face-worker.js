@@ -9,10 +9,10 @@ onmessage = async ({ data }) => {
   if (data.type === 'init') {
     try {
       const vision = await FilesetResolver.forVisionTasks(data.wasm);
-      const make = (delegate) => FaceDetector.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: data.model, delegate }, runningMode: 'VIDEO', minDetectionConfidence: 0.6,
+      // CPU only: on some phones the GPU delegate starts, then silently stops finding faces (test/face.test.mjs).
+      detector = await FaceDetector.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: data.model, delegate: 'CPU' }, runningMode: 'VIDEO', minDetectionConfidence: 0.6,
       });
-      try { detector = await make('GPU'); } catch { detector = await make('CPU'); }
       postMessage({ type: 'ready' });
     } catch (e) {
       postMessage({ type: 'error', message: String(e?.message ?? e) });
