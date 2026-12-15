@@ -306,7 +306,7 @@ export function settings(app) {
         if (!(await share({ title: St.export, file: { name: EXPORT_FILE, data: toCsv(list), type: 'text/csv' } }))) toast(t.shareFailed);
       } }),
       row({ iconName: 'trash', label: St.removeAll, onclick: async () => {
-        if (!app.history.list().length) { await forgetExports(); return toast(St.exportEmpty); }
+        if (!app.history.list().length && !app.diag.list().length) { await forgetExports(); return toast(St.exportEmpty); }
         if (!(await confirmSheet({ text: St.removeAllConfirm, confirm: St.removeAll, cancel: t.cancel }))) return;
         app.history.clear(); app.diag.clear(); await app.flush(); await forgetExports(); toast(St.removedAll);
       } })),

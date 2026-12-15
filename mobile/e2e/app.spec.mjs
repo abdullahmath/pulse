@@ -179,6 +179,21 @@ test('deleting all readings also deletes the camera records kept for diagnostics
   await expect(page.getByText(en.diagnostics.empty)).toBeVisible();
 });
 
+// Readings that give no number are not saved, but their camera records are: on a real phone two rejected readings left
+// records that 'Delete all readings' skipped because no readings existed.
+test('deleting all also deletes camera records when no reading was saved', async ({ page }) => {
+  await seed(page, { readings: false });
+  await page.goto('/#/settings');
+  await page.evaluate(() => localStorage.setItem('pulse.diag.v1', JSON.stringify([{ ts: Date.now() - 3_600_000, fps: 30, timeSource: 'capture', jitterMs: 2, frames: 1300, missed: 3, p95Ms: 9, startMs: 1500, cold: false, grade: 'rejected' }])));
+  await page.reload();
+  await page.getByRole('button', { name: en.settings.removeAll }).click();
+  await page.getByRole('dialog').getByRole('button', { name: en.settings.removeAll }).click();
+  await expect(page.locator('#toast')).toHaveText(en.settings.removedAll);
+  await page.goto('/#/diagnostics');
+  await page.reload();
+  await expect(page.getByText(en.diagnostics.empty)).toBeVisible();
+});
+
 test('trends: middle value, range and comparison from stored readings only', async ({ page }) => {
   await seed(page);
   await page.goto('/#/insights');
