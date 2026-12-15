@@ -26,6 +26,8 @@ function route() {
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
+// '#main' would reach the router, which reads every hash as a screen: move focus to this screen's heading instead.
+document.querySelector('a.skip').addEventListener('click', (e) => { e.preventDefault(); Object.values(views).find((v) => !v.hidden)?.querySelector('h1')?.focus(); });
 window.addEventListener('pagehide', stopMeasure);
 
 // ---------------- Home ----------------

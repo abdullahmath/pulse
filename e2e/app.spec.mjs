@@ -158,6 +158,27 @@ test('no pulse in the video: shows no number and saves nothing', async ({ page }
   await expect(page.getByText('No readings yet.')).toBeVisible();
 });
 
+test('skip link goes to the content without leaving the screen or stopping the camera', async ({ page }) => {
+  // The router reads every hash as a screen, so '#main' must never reach it.
+  await seedReadings(page);
+  await fakeCamera(page, { face: false }); // before the first load: a hash change alone does not reload the page
+  await page.goto('/app.html#/result/r1');
+  await page.focus('a.skip');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/result\/r1$/);
+  await expect(page.locator('#result-title')).toBeFocused();
+  await page.goto('/app.html#/measure');
+  expect(await page.evaluate(() => Array.isArray(window.__streams)), 'synthetic camera installed').toBe(true);
+  test.skip(await noCameraApi(page), 'this browser build has no camera API (Playwright WebKit on Windows)');
+  await page.getByRole('button', { name: 'Turn on camera' }).click();
+  await expect(page.getByRole('heading', { name: 'Line up your face' })).toBeVisible({ timeout: 20_000 });
+  await page.focus('a.skip');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/measure$/);
+  await expect(page.locator('#measure-title')).toBeFocused();
+  expect(await cameraReleased(page)).toBe(false);
+});
+
 test('tampered history is rendered as text, never as markup', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('pulse.history.v1', JSON.stringify([
     { id: '"><img src=x onerror="window.__xss=1">', ts: Date.now(), hr: 70, grade: 'high', trace: [0, 1, 0] },
