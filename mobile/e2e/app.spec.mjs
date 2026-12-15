@@ -10,6 +10,7 @@ test.beforeEach(({ page, browserName }) => {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => {
     if (browserName === 'webkit' && m.text().startsWith('Refused to apply a stylesheet')) return; // axe's own <style>, see ../e2e
+    if (m.text() === 'INFO: Created TensorFlow Lite XNNPACK delegate for CPU.') return; // MediaPipe's CPU detector on stderr, see ../e2e
     if (m.type() === 'error') errors.push(m.text());
   });
   page.on('request', (r) => requests.push(r.url()));
