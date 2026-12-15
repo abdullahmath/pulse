@@ -39,3 +39,14 @@ test('the camera value is pulse rate variability (PRV): "heart rate variability"
     assert.doesNotMatch(html, /<(dt|summary)>[^<]*(heart rate variability|تباين معدل ضربات القلب)/i, page);
   }
 });
+
+test('every reason the engine can give for a withheld value has English and Arabic text', async () => {
+  // Read from the engine's source, so a new reason without a translation fails here instead of showing a raw code.
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../src/dsp.mjs', import.meta.url), 'utf8');
+  const codes = new Set([...src.matchAll(/flags\.push\('([a-z-]+)'\)/g)].map((m) => m[1]));
+  for (const [, code, reason] of src.matchAll(/(rr|prv)Reason = '([a-z-]+)'/g)) codes.add(`${code}-${reason}`);
+  for (const code of ['rr', 'prv']) codes.add(`${code}-quality`); // set together, for readings below high quality
+  assert.ok(codes.has('hr-inconsistent') && codes.has('prv-timing-noise') && codes.size >= 20, [...codes].join());
+  for (const f of codes) for (const [lang, s] of [['en', en], ['ar', ar]]) assert.ok(s.flags[f], `${lang} has no text for ${f}`);
+});
