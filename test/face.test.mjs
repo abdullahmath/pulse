@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { faceFrame, regionPolygons, sampleRegions, REGIONS } from '../src/face.mjs';
 
 // Eyes 100 px apart, level, mouth below: the face frame is axis-aligned with 1 unit = 100 px.
@@ -47,4 +48,13 @@ test('sampleRegions reports zero skin when the region is not skin', () => {
   const s = sampleRegions({ data, width: W, height: H }, 0, 0, faceFrame(kp(), W, H));
   assert.equal(s.forehead.n, 0);
   assert.equal(s.forehead.mean, null);
+});
+
+// On a Snapdragon 8 Elite phone (Adreno GPU, Android WebView 159) the GPU delegate starts, then stops finding faces after a
+// few frames, without an error: a face in 7 of 32 live frames against 31 of 31 on the CPU. Nothing re-checks a detector
+// that started, so the reading never began. Detection runs at most 10 times a second in a worker: the CPU is fast enough.
+test('face detection runs on the CPU delegate only', () => {
+  const src = readFileSync(new URL('../src/face-worker.js', import.meta.url), 'utf8');
+  assert.match(src, /delegate: 'CPU'/);
+  assert.doesNotMatch(src, /'GPU'/);
 });
