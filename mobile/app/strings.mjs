@@ -129,7 +129,7 @@ const enApp = {
   },
   diagnostics: {
     title: 'Camera diagnostics',
-    intro: 'Measured on this phone during your recent readings, including the ones that gave no number. They show whether the camera inside the app is good enough for accurate readings.',
+    intro: 'Measured on this phone during your recent readings, including the ones that gave no number. They show whether the camera inside the app delivers frames steadily enough for readings.',
     empty: 'Take a reading to see measurements from this phone.',
     sessions: (n) => `From your last ${n} ${n === 1 ? 'reading' : 'readings'}`,
     gates: {
@@ -161,7 +161,6 @@ const enApp = {
   primer: ['Get ready', 'Pulse uses the front camera for 45 seconds. Video is analysed on this phone and never saved or sent.', 'Your camera preview appears here.'],
   starting: ['Starting the camera', 'Allow camera access if your phone asks.', 'Starting the camera and face tracking…'],
   summary: { notFound: 'It may have been deleted.' },
-  flags: { 'hrv-unreliable': 'Pulse rate variability needs a stronger signal and a camera running at 28 frames per second or more.' },
 };
 
 const arApp = {
@@ -290,7 +289,7 @@ const arApp = {
   },
   diagnostics: {
     title: 'تشخيص الكاميرا',
-    intro: 'قيست على هذا الهاتف خلال قراءاتك الأخيرة، بما فيها القراءات التي لم تعطِ رقمًا. توضّح ما إذا كانت الكاميرا داخل التطبيق كافية لقراءات دقيقة.',
+    intro: 'قيست على هذا الهاتف خلال قراءاتك الأخيرة، بما فيها القراءات التي لم تعطِ رقمًا. توضّح ما إذا كانت الكاميرا داخل التطبيق تلتقط الإطارات بانتظام كافٍ للقراءات.',
     empty: 'خذ قراءة لترى القياسات من هذا الهاتف.',
     sessions: (n) => `عدد القراءات المستخدمة: ${n}`,
     gates: {
@@ -321,7 +320,6 @@ const arApp = {
   primer: ['استعد', 'يستخدم Pulse الكاميرا الأمامية لمدة 45 ثانية. يُحلَّل الفيديو على هذا الهاتف ولا يُحفظ ولا يُرسَل.', 'ستظهر معاينة الكاميرا هنا.'],
   starting: ['جارٍ تشغيل الكاميرا', 'اسمح بالوصول إلى الكاميرا إذا طلب هاتفك ذلك.', 'جارٍ تشغيل الكاميرا وتتبّع الوجه…'],
   summary: { notFound: 'ربما حُذفت.' },
-  flags: { 'hrv-unreliable': 'يحتاج تباين معدل النبض إلى إشارة أقوى وكاميرا تعمل بـ 28 إطارًا في الثانية أو أكثر.' },
 };
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);

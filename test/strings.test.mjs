@@ -23,3 +23,19 @@ test('no empty strings in either language', () => {
   };
   walk(en, 'en'); walk(ar, 'ar');
 });
+
+test('the camera value is pulse rate variability (PRV): "heart rate variability" only appears when contrasting with an ECG', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const texts = [];
+  const walk = (v, path) => {
+    if (typeof v === 'string') texts.push([path, v]);
+    else if (typeof v === 'function') texts.push([`${path}()`, String(v(1, 2, 3))]);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, `${path}.${k}`);
+  };
+  walk(en, 'en'); walk(ar, 'ar');
+  for (const [path, s] of texts) if (/heart rate variability|تباين معدل ضربات القلب/i.test(s)) assert.match(s, /ECG/, path);
+  for (const page of ['index.html', 'app.html', 'ar/index.html', 'ar/app.html']) {
+    const html = await readFile(new URL(`../${page}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(html, /<(dt|summary)>[^<]*(heart rate variability|تباين معدل ضربات القلب)/i, page);
+  }
+});
