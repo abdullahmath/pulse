@@ -11,10 +11,12 @@ export async function fakeCamera(page, { face = true, pulse = true, hr = 72, den
       const rand = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.8; // ~gaussian
       const tint = ([r, g, b], k) => `rgb(${r * k[0]},${g * k[1]},${b * k[2]})`;
       let n = 0;
-      const draw = (now) => {
+      const draw = () => {
         requestAnimationFrame(draw);
         if (n++ % 2) return; // every 2nd display refresh = 30 fps on the same clock the app uses for timestamps
-        const t = (now - t0) / 1000, ph = 2 * Math.PI * (hr / 60) * t;
+        // Colour for the moment the frame is handed over, as a camera frame shows the moment it is stamped with. The rAF
+        // time can be ~10 ms earlier on a busy machine, and that varying lag gave the breathless face a breathing rhythm.
+        const t = (performance.now() - t0) / 1000, ph = 2 * Math.PI * (hr / 60) * t;
         const w = pulse ? 0.012 * (Math.cos(ph) + 0.35 * Math.cos(2 * ph - 0.8)) : 0;
         const k = u.map((ui) => (1 - w * ui) * (pulse ? 1 : 1 + 0.004 * rand()));
         x.fillStyle = '#6d7f86'; x.fillRect(0, 0, 640, 480);
