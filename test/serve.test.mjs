@@ -20,6 +20,8 @@ test('serves app files and vendor files with security headers', async () => {
   const res = await fetch(`${base}/app.html`);
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  // HTTPS only after the first visit: the live site redirected http→https but did not send HSTS (checked 2026-12-15)
+  assert.match(res.headers.get('strict-transport-security') ?? '', /^max-age=31536000$/);
   assert.equal(await status('/vendor/mediapipe/vision_bundle.cjs'), 200);
 });
 

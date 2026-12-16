@@ -127,6 +127,16 @@ test('noise without a pulse is rejected', () => {
   for (const seed of [1, 2, 3, 4, 5]) assert.equal(run({ pulse: false, seed }).a.grade, 'rejected', `seed ${seed}`);
 });
 
+test('noise with a chance spectral peak is not shown as a heart rate: the reading\'s quarters must agree', () => {
+  // Pure noise that v0.2.0 showed as a "low" reading (found in seeds 1–400 per frame rate). 20 fps seed 324 has a
+  // spread of only 4 bpm: overlapping windows agree with each other, independent quarters do not.
+  for (const [fps, seed] of [[15, 76], [16, 117], [20, 324], [30, 227]]) {
+    const { a } = run({ pulse: false, fps, durationS: 45, rois: 3, seed });
+    assert.equal(a.grade, 'rejected', `${fps} fps seed ${seed}`);
+    assert.ok(a.flags.includes('hr-inconsistent'), a.flags.join());
+  }
+});
+
 test('a 12 s trace is rejected as too short', () => {
   const { a } = run({ durationS: 12 });
   assert.equal(a.grade, 'rejected');

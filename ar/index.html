@@ -2,16 +2,20 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pulse: قياس نبضك بالكاميرا بخصوصية تامة</title>
 <meta name="description" content="افحص معدل نبضك بكاميرا جهازك خلال 45 ثانية. يبقى الفيديو على جهازك، وتأتي كل قراءة مع تقدير لجودتها.">
 <meta property="og:title" content="Pulse: قياس نبضك بالكاميرا بخصوصية تامة">
 <meta property="og:description" content="فحص نبض بالكاميرا خلال 45 ثانية يعمل بالكامل داخل متصفحك، ويخبرك بمدى الثقة في كل قراءة.">
-<meta name="theme-color" content="#0e5e57">
+<meta name="theme-color" content="#f5f7f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1514" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
 <link rel="alternate" hreflang="en" href="../">
 <link rel="alternate" hreflang="ar" href="./">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../styles.css">
+<script type="module" src="../src/nav.mjs"></script>
 </head>
 <body>
 <a class="skip" href="#main">انتقل إلى المحتوى</a>
@@ -22,11 +26,14 @@
       Pulse
     </a>
     <nav class="nav" aria-label="القائمة الرئيسية">
-      <a class="hide-sm" href="#how">كيف يعمل</a>
-      <a class="hide-sm" href="#measures">ماذا يقيس</a>
-      <a class="hide-sm" href="#privacy">الخصوصية</a>
-      <a class="lang-switch" href="../" lang="en" hreflang="en">English</a>
-      <a class="btn btn-primary" href="app.html#/measure">افحص نبضك</a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>القائمة</button>
+      <div class="nav-menu" id="nav-menu">
+        <a href="#how">كيف يعمل</a>
+        <a href="#measures">ماذا يقيس</a>
+        <a href="#privacy">الخصوصية</a>
+        <a class="lang-switch" href="../" lang="en" hreflang="en">English</a>
+        <a class="btn btn-primary" href="app.html#/measure">افحص نبضك</a>
+      </div>
     </nav>
   </div>
 </header>
@@ -81,7 +88,7 @@
       <dl class="measures">
         <div><dt>معدل النبض</dt><dd><span class="badge q-high">في كل قراءة</span><p class="muted">عدد النبضات في الدقيقة، مع تقدير للجودة: عالية أو متوسطة أو منخفضة.</p></dd></div>
         <div><dt>معدل التنفس</dt><dd><span class="badge q-medium">مع الإشارة القوية فقط</span><p class="muted">يُحسب من تسارع نبضك وتغيّر قوته مع كل نفَس.</p></dd></div>
-        <div><dt>تباين معدل ضربات القلب</dt><dd><span class="badge q-medium">مع الإشارة القوية فقط</span><p class="muted">التوقيت بين النبضات (RMSSD). يحتاج إلى كاميرا تعمل بـ 28 إطارًا في الثانية أو أكثر، ويميل إلى قراءة أعلى قليلًا من الحقيقة.</p></dd></div>
+        <div><dt>تباين معدل النبض (PRV)</dt><dd><span class="badge q-medium">مع الإشارة القوية فقط</span><p class="muted">التوقيت بين النبضات (RMSSD). يحتاج إلى كاميرا تعمل بـ 28 إطارًا في الثانية أو أكثر، ويميل إلى قراءة أعلى قليلًا من الحقيقة.</p></dd></div>
         <div><dt>ضغط الدم، أكسجين الدم، تخطيط القلب، مخاطر الأمراض</dt><dd><span class="badge q-low">لا يقيسها</span><p class="muted">لا تستطيع الكاميرا العادية قياس هذه المؤشرات بشكل موثوق، لذلك لا يعرضها Pulse.</p></dd></div>
       </dl>
     </div>

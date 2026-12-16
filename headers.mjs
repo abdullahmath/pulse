@@ -6,4 +6,7 @@ export const SECURITY_HEADERS = {
   'referrer-policy': 'no-referrer',
   'permissions-policy': 'camera=(self), microphone=(), geolocation=()',
   'cross-origin-opener-policy': 'same-origin',
+  // Browsers ignore it over plain http (localhost), so the dev server can send it too. No includeSubDomains/preload:
+  // the parent sslip.io name hosts other apps this site does not own.
+  'strict-transport-security': 'max-age=31536000',
 };

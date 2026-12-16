@@ -1,7 +1,7 @@
 // rPPG signal-processing core (Phase 0 spike). Pure functions, no dependencies; runs in browser and Node.
 // Methods: GREEN (Verkruysse 2008), CHROM (de Haan & Jeanne 2013), POS (Wang et al. 2017).
 
-export const DSP_VERSION = '0.2.0';
+export const DSP_VERSION = '0.3.0';
 export const HR_BAND = [0.7, 3.5]; // Hz = 42–210 bpm
 export const RR_BAND = [0.1, 0.5]; // Hz = 6–30 breaths/min
 
@@ -11,7 +11,11 @@ export const RR_BAND = [0.1, 0.5]; // Hz = 6–30 breaths/min
 export const GRADE = {
   highSnr: 3, medSnr: 0, lowSnr: -3, highSpread: 5, medSpread: 10, rejectSpread: 15,
   minFps: 14, // a 15 fps camera measures 14.9–15.1 with timestamp jitter; HR accuracy is verified down to 15 fps only
-  hrAgreeBpm: 5, // FFT HR vs autocorrelation HR: two independent estimates must agree
+  hrAgreeBpm: 5, // spectral HR vs autocorrelation HR must agree (a consistency check: both come from the same signal)
+  // A low reading needs this many of its 4 non-overlapping quarters to find the same HR (±hrAgreeBpm). Noise can win one
+  // spectral peak over the whole reading; it rarely repeats in independent quarters. 20,000 held-out noise traces: shown
+  // 1.25% → 0.19%; weakest true pulses kept 88%, none wrong (docs/production-readiness/RPPG_VALIDATION.md).
+  lowQuarters: 3,
   gapFrac: 0.05, gapReject: 0.2, motionFrac: 0.25, // share of the reading lost to gaps / spent moving
   rrSnr: 6, rrAgree: 3, rrProminence: 0.09, rrCycles: 3,
   // PRV: beat-timing noise (measured from independent skin regions) must stay below half the RMSSD it would inflate.
@@ -307,7 +311,18 @@ function gradeOf({ snr, spread, fps, flags }) {
   return g;
 }
 
-/** HR from the strongest autocorrelation peak within the HR band: an estimate independent of the spectrum. */
+/** How many of the signal's 4 non-overlapping quarters find the same HR (within GRADE.hrAgreeBpm) as the whole. */
+function quarterAgreement(bvp, fs, hr) {
+  const n = bvp.length, len = Math.floor(n / 4);
+  let agree = 0;
+  for (let q = 0; q < 4; q++) {
+    const s = Math.floor(q * n / 4);
+    if (Math.abs(slidingHr(bvp.subarray(s, s + len), fs).hr - hr) <= GRADE.hrAgreeBpm) agree++;
+  }
+  return agree;
+}
+
+/** HR from the strongest autocorrelation peak within the HR band: a second estimate, found differently from the spectral peak. */
 export function acfHr(x, fs) {
   const n = x.length, lo = Math.floor(fs * 60 / 210), hi = Math.min(n - 2, Math.ceil(fs * 60 / 42));
   let e = 0; for (let i = 0; i < n; i++) e += x[i] * x[i];
@@ -429,7 +444,8 @@ export function analyzeTrace(trace, { fs = 30 } = {}) {
   const best = methods[method];
   const acf = acfHr(best.bvp, fs), hrAgreeBpm = Math.abs(acf.hr - best.hr);
   if (!(hrAgreeBpm <= GRADE.hrAgreeBpm)) flags.push('hr-disagree');
-  const grade = gradeOf({ snr: best.snrDb, spread: best.spreadBpm, fps, flags });
+  let grade = gradeOf({ snr: best.snrDb, spread: best.spreadBpm, fps, flags });
+  if (grade === 'low' && quarterAgreement(best.bvp, fs, best.hr) < GRADE.lowQuarters) { flags.push('hr-inconsistent'); grade = 'rejected'; }
 
   let rr = null, hrv = null, beats = null, noise = null, rrReason = null, prvReason = null;
   if (grade === 'high' || grade === 'medium') {

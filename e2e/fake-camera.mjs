@@ -1,23 +1,28 @@
 // Test-only camera: replaces getUserMedia with a canvas stream of a drawn face whose skin colour pulses at a known rate.
 // Lets the end-to-end tests check a real measurement against a known answer.
-export async function fakeCamera(page, { face = true, pulse = true, hr = 72, deny = false } = {}) {
-  await page.addInitScript(({ face, pulse, hr, deny }) => {
+// width/height: a phone held upright delivers a portrait stream (e.g. 480×640); the face stays centred.
+export async function fakeCamera(page, { face = true, pulse = true, hr = 72, deny = false, width = 640, height = 480 } = {}) {
+  await page.addInitScript(({ face, pulse, hr, deny, width, height }) => {
     window.__streams = [];
     if (!navigator.mediaDevices) return; // browser without a camera API: let the app show its unsupported state
     navigator.mediaDevices.getUserMedia = async () => {
       if (deny) throw new DOMException('denied', 'NotAllowedError');
-      const c = document.createElement('canvas'); c.width = 640; c.height = 480;
+      const c = document.createElement('canvas'); c.width = width; c.height = height;
+      window.__cameraCanvas = c; // lets a test turn the phone (swap the frame size) mid-session
       const x = c.getContext('2d'), t0 = performance.now(), u = [0.43, 1, 0.69];
       const rand = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.8; // ~gaussian
       const tint = ([r, g, b], k) => `rgb(${r * k[0]},${g * k[1]},${b * k[2]})`;
       let n = 0;
-      const draw = (now) => {
+      const draw = () => {
         requestAnimationFrame(draw);
         if (n++ % 2) return; // every 2nd display refresh = 30 fps on the same clock the app uses for timestamps
-        const t = (now - t0) / 1000, ph = 2 * Math.PI * (hr / 60) * t;
+        // Colour for the moment the frame is handed over, as a camera frame shows the moment it is stamped with. The rAF
+        // time can be ~10 ms earlier on a busy machine, and that varying lag gave the breathless face a breathing rhythm.
+        const t = (performance.now() - t0) / 1000, ph = 2 * Math.PI * (hr / 60) * t;
         const w = pulse ? 0.012 * (Math.cos(ph) + 0.35 * Math.cos(2 * ph - 0.8)) : 0;
         const k = u.map((ui) => (1 - w * ui) * (pulse ? 1 : 1 + 0.004 * rand()));
-        x.fillStyle = '#6d7f86'; x.fillRect(0, 0, 640, 480);
+        x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#6d7f86'; x.fillRect(0, 0, c.width, c.height);
+        x.setTransform(1, 0, 0, 1, (c.width - 640) / 2, (c.height - 480) / 2); // face drawn for 640×480, centred in any frame
         if (!face) return stream.getVideoTracks()[0].requestFrame();
         x.fillStyle = '#3b2a20'; x.beginPath(); x.ellipse(320, 175, 118, 110, 0, Math.PI, 2 * Math.PI); x.fill();
         const g = x.createRadialGradient(300, 230, 20, 320, 250, 150);
@@ -40,7 +45,7 @@ export async function fakeCamera(page, { face = true, pulse = true, hr = 72, den
       window.__streams.push(stream);
       return stream;
     };
-  }, { face, pulse, hr, deny });
+  }, { face, pulse, hr, deny, width, height });
 }
 
 /** True when every track of every stream handed to the app has been stopped (camera light off). */

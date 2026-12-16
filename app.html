@@ -2,10 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Your readings · Pulse</title>
 <meta name="description" content="Measure your heart rate with your camera and review your readings. Everything stays in this browser.">
-<meta name="theme-color" content="#0e5e57">
+<meta name="theme-color" content="#f5f7f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1514" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="alternate" hreflang="ar" href="ar/app.html">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
@@ -20,10 +23,13 @@
       Pulse
     </a>
     <nav class="nav" aria-label="Main">
-      <a href="#/" data-nav="home">Your readings</a>
-      <a class="hide-sm" href="./#how">How it works</a>
-      <a class="lang-switch" href="ar/app.html" lang="ar" hreflang="ar">العربية</a>
-      <a class="btn btn-primary" href="#/measure" data-nav="measure">Check your pulse</a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Menu</button>
+      <div class="nav-menu" id="nav-menu">
+        <a href="#/" data-nav="home">Your readings</a>
+        <a href="./#how">How it works</a>
+        <a class="lang-switch" href="ar/app.html" lang="ar" hreflang="ar">العربية</a>
+        <a class="btn btn-primary" href="#/measure" data-nav="measure">Check your pulse</a>
+      </div>
     </nav>
   </div>
 </header>
@@ -61,7 +67,7 @@
         <details><summary>Heart rate</summary><p>Beats per minute while you sat still. Many adults sit between 60 and 100 at rest; fitness, caffeine, stress and recent activity all shift it.</p></details>
         <details><summary>Quality grade</summary><p>How clearly your heartbeat stood out from noise and how steady it stayed. High means a clean signal. Medium means the number is approximate. Low means it may be off by several beats per minute. When the signal is too weak, Pulse shows no number.</p></details>
         <details><summary>Breathing rate</summary><p>Breaths per minute, worked out from how your pulse speeds up and swells as you breathe. Shown only when the signal is strong.</p></details>
-        <details><summary>Heart rate variability (RMSSD)</summary><p>How much the time between beats varies, in milliseconds. Higher usually means a more relaxed state. Camera estimates tend to read a little high, and Pulse shows it only for strong signals from cameras running at 28 frames per second or more.</p></details>
+        <details><summary>Pulse rate variability (PRV, RMSSD)</summary><p>How much the time between beats varies, in milliseconds. Higher usually means a more relaxed state. Camera estimates tend to read a little high, and Pulse shows it only for strong signals from cameras running at 28 frames per second or more.</p></details>
       </div>
     </div>
   </section>
