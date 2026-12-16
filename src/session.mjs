@@ -7,7 +7,9 @@ import { createFaceTracker, faceFrame, regionsBounds, sampleRegions, REGIONS } f
 export const MEASURE_S = 45;
 const DETECT_EVERY_MS = 100, LOST_FACE_MS = 1500, READY_HOLD_MS = 1500, FS = 30;
 // Failure codes callers can show. Any other camera error is reported as busy (NotReadableError).
-const CODES = new Set(['unsupported', 'NotAllowedError', 'NotFoundError', 'OverconstrainedError', 'NotReadableError', 'model', 'lost-face', 'ended']);
+const CODES = new Set(['unsupported', 'NotAllowedError', 'NotFoundError', 'OverconstrainedError', 'NotReadableError', 'model', 'lost-face', 'ended', 'rotated']);
+// The page itself may not use the camera (embedding or policy): the person sees it as blocked, not busy.
+const ALIAS = { SecurityError: 'NotAllowedError' };
 
 /** Readiness checks for one frame: eye distance over frame width (iodFrac), skin luma 0–255, usable skin regions, motion. */
 export function readiness({ faceOk, iodFrac, luma, skinCount, motion }) {
@@ -22,6 +24,12 @@ export function readiness({ faceOk, iodFrac, luma, skinCount, motion }) {
 }
 
 let trackerPromise = null; // one face tracker per page, loaded on first use and reused
+
+/** Starts loading face tracking (worker, WebAssembly, model) ahead of start(). A failure is reported by start(). */
+export function preloadFaceTracker() {
+  trackerPromise ??= createFaceTracker();
+  trackerPromise.catch(() => {});
+}
 
 /**
  * hooks (all optional):
@@ -41,6 +49,16 @@ export function createMeasurement(video, hooks = {}) {
   let s = null; // the running session; replaced on every start, so callbacks from an older one are ignored
 
   const setState = (state) => { s.state = state; emit('state', state); };
+
+  // Turning a phone swaps the camera frame's width and height. Before recording, follow the new shape; during it,
+  // stop: frames of two shapes would mix two different pixel layouts into one signal.
+  video.addEventListener('resize', () => {
+    if (!s?.cam || !video.videoWidth || (video.videoWidth === work.width && video.videoHeight === work.height)) return;
+    if (s.state === 'measuring') return fail('rotated');
+    work.width = video.videoWidth; work.height = video.videoHeight;
+    Object.assign(s.cam, { width: work.width, height: work.height });
+    Object.assign(s, { frame: null, prevMid: null, motion: 0, readySince: null });
+  });
 
   function stop() {
     if (!s) return;
@@ -68,7 +86,8 @@ export function createMeasurement(video, hooks = {}) {
       [stream] = await Promise.all([media, trackerPromise.catch((e) => { trackerPromise = null; throw Object.assign(e, { name: 'model' }); })]);
     } catch (e) {
       media.then((st) => st.getTracks().forEach((t) => t.stop()), () => {}); // the camera may have started before the failure
-      if (s?.token === token) fail(CODES.has(e.name) ? e.name : 'NotReadableError');
+      const code = ALIAS[e.name] ?? e.name;
+      if (s?.token === token) fail(CODES.has(code) ? code : 'NotReadableError');
       return;
     }
     if (s?.token !== token) { stream.getTracks().forEach((t) => t.stop()); return; } // stopped meanwhile

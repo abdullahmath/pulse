@@ -2,15 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pulse: heart rate from your camera, privately</title>
 <meta name="description" content="Check your heart rate with your camera in 45 seconds. Video stays on your device, and every reading comes with a quality grade.">
 <meta property="og:title" content="Pulse: heart rate from your camera, privately">
 <meta property="og:description" content="A 45-second camera pulse check that runs entirely in your browser and tells you how much to trust each reading.">
-<meta name="theme-color" content="#0e5e57">
+<meta name="theme-color" content="#f5f7f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1514" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="alternate" hreflang="ar" href="ar/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
+<script type="module" src="src/nav.mjs"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -21,11 +25,14 @@
       Pulse
     </a>
     <nav class="nav" aria-label="Main">
-      <a class="hide-sm" href="#how">How it works</a>
-      <a class="hide-sm" href="#measures">What it measures</a>
-      <a class="hide-sm" href="#privacy">Privacy</a>
-      <a class="lang-switch" href="ar/" lang="ar" hreflang="ar">العربية</a>
-      <a class="btn btn-primary" href="app.html#/measure">Check your pulse</a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Menu</button>
+      <div class="nav-menu" id="nav-menu">
+        <a href="#how">How it works</a>
+        <a href="#measures">What it measures</a>
+        <a href="#privacy">Privacy</a>
+        <a class="lang-switch" href="ar/" lang="ar" hreflang="ar">العربية</a>
+        <a class="btn btn-primary" href="app.html#/measure">Check your pulse</a>
+      </div>
     </nav>
   </div>
 </header>

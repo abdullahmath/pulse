@@ -1,7 +1,8 @@
 // Pulse app: readings list, guided measurement, results. All processing stays in this tab.
 import { regionPolygons } from './src/face.mjs';
 import { baseline, createHistory, toCsv } from './src/history.mjs';
-import { createMeasurement, MEASURE_S } from './src/session.mjs';
+import './src/nav.mjs';
+import { createMeasurement, MEASURE_S, preloadFaceTracker } from './src/session.mjs';
 import { ar, en } from './src/strings.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -29,6 +30,8 @@ window.addEventListener('hashchange', route);
 // '#main' would reach the router, which reads every hash as a screen: move focus to this screen's heading instead.
 document.querySelector('a.skip').addEventListener('click', (e) => { e.preventDefault(); Object.values(views).find((v) => !v.hidden)?.querySelector('h1')?.focus(); });
 window.addEventListener('pagehide', stopMeasure);
+// Back/forward cache restores the page as it was left, camera already off: redraw the screen from scratch.
+window.addEventListener('pageshow', (e) => { if (e.persisted) route(); });
 
 // ---------------- Home ----------------
 function el(tag, attrs = {}, ...children) {
@@ -112,7 +115,7 @@ const m = createMeasurement(video, {
     if (name === 'analyzing') { clearCanvas(overlay); setState('analyzing', S.analyzing[0], S.analyzing[1], { stageMsg: S.analyzing[2] }); }
   },
   frame({ checks, dir, ready, face, samples, width, height }) {
-    if (overlay.width !== width || overlay.height !== height) { overlay.width = width; overlay.height = height; }
+    if (overlay.width !== width || overlay.height !== height) { overlay.width = width; overlay.height = height; overlay.parentElement.style.setProperty('--ar', width / height); }
     for (const li of $('checks').children) li.dataset.state = checks[li.dataset.check] ? 'ok' : 'bad';
     drawOverlay(face, samples);
     const first = Object.keys(checks).find((k) => !checks[k]);
@@ -139,6 +142,7 @@ function initMeasure() {
   $('trace-label').textContent = S.traceIdle;
   clearCanvas($('trace'));
   setState('primer', S.primer[0], S.primer[1], { stageMsg: S.primer[2] });
+  preloadFaceTracker(); // someone on this screen is about to measure: face tracking is ready sooner after the tap
 }
 
 const RING = 2 * Math.PI * 52;
